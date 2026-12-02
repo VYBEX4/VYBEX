@@ -1,4 +1,4 @@
-<!doctype html>
+ <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -127,18 +127,18 @@ function authMode(signup){
 }
 authMode(false);
 $('switchMode').onclick=()=>authMode(!signupMode);
-$('togglePass').onclick=()=>{const p=$('password'),show=p.type==='password';p.type=show?'text':'password';$('togglePass').textContent=show?'🙈':'👁️';};
+$('togglePass').onclick=constp=>()=>{const p=$('password'),show=p.type==='password';p.type=show?'text':'password';$('togglePass').textContent=show?'🙈':'👁️';};
 
 $('authPanel').addEventListener('submit',async e=>{
  e.preventDefault();
- const emailInput = $('email');
- const email = emailInput.value.trim();
- const password = $('password').value;
- const display_name = $('name').value.trim();
+ const emailInput=$('email');
+ const email=emailInput.value.trim();
+ const password=$('password').value;
+ const display_name=$('name').value.trim();
 
  showError('authError','');
 
- if(!email || email === 'you@example.com'){
+ if(!email||email==='you@example.com'){
   showError('authError','Please enter your email address.');
   emailInput.focus();
   return;
@@ -147,11 +147,11 @@ $('authPanel').addEventListener('submit',async e=>{
   showError('authError','Please enter your password.');
   return;
  }
- if(signupMode && password.length<8){
+ if(signupMode&&password.length<8){
   showError('authError','Password must contain at least 8 characters.');
   return;
  }
- if(signupMode && !display_name){
+ if(signupMode&&!display_name){
   showError('authError','Please enter your display name.');
   return;
  }
