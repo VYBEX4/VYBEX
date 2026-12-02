@@ -69,8 +69,10 @@
 
 <script>
 'use strict';
+// Replace these two values with your active Supabase Project URL and anon public key
 const SUPABASE_URL="https://omopkjzsurgrnijkxnge.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_AMk2LFpNKcDUZfNslhjsHQ_4QnrRbyR";
+
 const $=id=>document.getElementById(id);
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 
@@ -81,6 +83,14 @@ let myProfile={display_name:"",username:"",avatar_url:""},profilesCache={};
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function setAvatar(el,url,fallback){if(!el)return;if(url)el.innerHTML=`<img src="${escapeHtml(url)}" alt="">`;else el.textContent=(fallback||"V").slice(0,1).toUpperCase();}
 function showError(id,message){$(id).textContent=message||'';}
+
+function formatError(err){
+ const msg=err?.message||String(err);
+ if(msg.includes('Failed to fetch')||msg.includes('NetworkError')){
+  return 'Cannot reach server. Check your internet connection or wake up your Supabase project in the dashboard.';
+ }
+ return msg;
+}
 
 function showModal(title,placeholder,btnText,initialValue=''){
  return new Promise(resolve=>{
@@ -140,7 +150,7 @@ $('authPanel').addEventListener('submit',async e=>{
    if(error)throw error;
    user=data.user;await enterApp();
   }
- }catch(err){showError('authError',err.message);}
+ }catch(err){showError('authError',formatError(err));}
  finally{$('authButton').disabled=false;$('authButton').textContent=signupMode?'Create account':'Sign in';}
 });
 
@@ -242,7 +252,7 @@ async function enterApp(){
  appInitialized=true;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  try{await loadMyProfile();await loadContacts();startPresence();startInboxUpdates();}
- catch(err){appInitialized=false;console.error(err);alert('VYBEX could not load your profile: '+err.message);}
+ catch(err){appInitialized=false;console.error(err);alert('VYBEX could not load your profile: '+formatError(err));}
 }
 function startInboxUpdates(){
  if(inboxChannel)client.removeChannel(inboxChannel);
@@ -322,11 +332,11 @@ function showMessageMenu(e,m){
  const row=document.querySelector(`[data-message-id="${m.id}"]`),isMe=m.sender_id===user.id||(row&&row.classList.contains('out'));menu.innerHTML='';
  const copy=document.createElement('button');copy.textContent='📋 Copy';copy.onclick=async()=>{menu.classList.add('hidden');if(!m.is_deleted)try{await navigator.clipboard.writeText(m.body);}catch(_){}};menu.appendChild(copy);
  if(isMe&&!m.is_deleted){
-  const edit=document.createElement('button');edit.textContent='✏️ Edit';edit.onclick=async()=>{menu.classList.add('hidden');const next=await showModal('Edit message','Edit your message','Save',m.body);if(next===null)return;const body=next.trim();if(!body||body===m.body)return;const {data,error}=await client.rpc('edit_own_message',{p_message_id:m.id,p_body:body});if(error){alert('Could not edit: '+error.message);return;}const updated=Array.isArray(data)?data[0]:data;if(updated)refreshMessage(updated);else await loadMessages();};menu.appendChild(edit);
+  const edit=document.createElement('button');edit.textContent='✏️ Edit';edit.onclick=async()=>{menu.classList.add('hidden');const next=await showModal('Edit message','Edit your message','Save',m.body);if(next===null)return;const body=next.trim();if(!body||body===m.body)return;const {data,error}=await client.rpc('edit_own_message',{p_message_id:m.id,p_body:body});if(error){alert('Could not edit: '+formatError(error));return;}const updated=Array.isArray(data)?data[0]:data;if(updated)refreshMessage(updated);else await loadMessages();};menu.appendChild(edit);
  }
- const delMe=document.createElement('button');delMe.textContent='🗑 Delete for me';delMe.onclick=async()=>{menu.classList.add('hidden');if(!confirm('Delete this message for you?'))return;const {error}=await client.rpc('delete_message',{p_message_id:m.id,p_for_everyone:false});if(error){alert('Could not delete: '+error.message);return;}removeMessage(m.id);};menu.appendChild(delMe);
+ const delMe=document.createElement('button');delMe.textContent='🗑 Delete for me';delMe.onclick=async()=>{menu.classList.add('hidden');if(!confirm('Delete this message for you?'))return;const {error}=await client.rpc('delete_message',{p_message_id:m.id,p_for_everyone:false});if(error){alert('Could not delete: '+formatError(error));return;}removeMessage(m.id);};menu.appendChild(delMe);
  if(isMe&&!m.is_deleted){
-  const delAll=document.createElement('button');delAll.className='danger';delAll.textContent='🗑 Delete for everyone';delAll.onclick=async()=>{menu.classList.add('hidden');if(!confirm('Delete this message for everyone?'))return;const {error}=await client.rpc('delete_message',{p_message_id:m.id,p_for_everyone:true});if(error){alert('Could not delete: '+error.message);return;}refreshMessage({...m,is_deleted:true,body:'This message was deleted'});};menu.appendChild(delAll);
+  const delAll=document.createElement('button');delAll.className='danger';delAll.textContent='🗑 Delete for everyone';delAll.onclick=async()=>{menu.classList.add('hidden');if(!confirm('Delete this message for everyone?'))return;const {error}=await client.rpc('delete_message',{p_message_id:m.id,p_for_everyone:true});if(error){alert('Could not delete: '+formatError(error));return;}refreshMessage({...m,is_deleted:true,body:'This message was deleted'});};menu.appendChild(delAll);
  }
  const close=ev=>{if(!menu.contains(ev.target)){menu.classList.add('hidden');document.removeEventListener('click',close);}};
  setTimeout(()=>document.addEventListener('click',close),0);
@@ -339,7 +349,7 @@ async function deleteChatForMe(){
  const chatId=chat.conversation;
  await client.from('deleted_chats').delete().eq('user_id',user.id).eq('conversation_id',chatId);
  const {error}=await client.from('deleted_chats').insert({user_id:user.id,conversation_id:chatId,deleted_at:new Date().toISOString()});
- if(error){alert('Could not delete chat: '+error.message);return;}
+ if(error){alert('Could not delete chat: '+formatError(error));return;}
  if(channel){await client.removeChannel(channel);channel=null;}
  currentConversation=null;$('messages').innerHTML='<div class="empty"><div class="logo" style="margin:0 auto 14px">V</div><strong>Welcome to VYBEX</strong><p>Choose a conversation or start a new chat.</p></div>';
  $('friendName').textContent='Choose a conversation';$('friendStatus').textContent='Your private messages';$('friendAvatar').textContent='V';$('deleteChatBtn').style.display='none';$('messageInput').disabled=true;$('messageForm').querySelector('button').disabled=true;$('app').classList.remove('chat-open');await loadContacts();
@@ -348,7 +358,7 @@ $('deleteChatBtn').onclick=deleteChatForMe;
 $('messageForm').onsubmit=async e=>{
  e.preventDefault();const body=$('messageInput').value.trim();if(!body||!currentConversation)return;$('messageInput').value='';
  const {data,error}=await client.from('messages').insert({conversation_id:currentConversation.conversation,sender_id:user.id,body}).select().single();
- if(error){$('messageInput').value=body;alert('Message not sent: '+error.message);return;}
+ if(error){$('messageInput').value=body;alert('Message not sent: '+formatError(error));return;}
  appendMessage(data);await loadContacts();
 };
 $('search').oninput=renderContacts;
@@ -370,7 +380,7 @@ $('newChat').onclick=async()=>{
   const chat=contacts.find(c=>c.conversation===chatId);
   if(chat)openChat(chat);
   else alert('Chat created, but it was not returned in your chat list. Check conversation membership permissions.');
- }catch(err){alert(err.message);}
+ }catch(err){alert(formatError(err));}
 };
 
 $('newGroup').onclick=()=>{$('groupName').value='';$('groupMembers').value='';showError('groupError','');$('groupModal').classList.remove('hidden');setTimeout(()=>$('groupName').focus(),50);};
@@ -396,7 +406,7 @@ $('groupGo').onclick=async()=>{
   $('groupModal').classList.add('hidden');await loadContacts();
   const chat=contacts.find(c=>c.conversation===groupId);
   if(chat)openChat(chat);else alert('Group created, but it was not returned in your chat list. Check that create_group adds you to conversation_members and sets conversations.title.');
- }catch(err){showError('groupError',err.message);}
+ }catch(err){showError('groupError',formatError(err));}
  finally{$('groupGo').disabled=false;}
 };
 
@@ -438,7 +448,7 @@ $('saveProfile').onclick=async()=>{
   await client.auth.updateUser({data:{display_name}});
   if(tempPreviewUrl){URL.revokeObjectURL(tempPreviewUrl);tempPreviewUrl=null;}
   $('profileModal').classList.add('hidden');await loadMyProfile();await loadContacts();
- }catch(err){showError('profileError',err.message);}
+ }catch(err){showError('profileError',formatError(err));}
  finally{$('saveProfile').disabled=false;}
 };
 
